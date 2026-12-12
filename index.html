@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GraminSetu - Rural Microfinance Portal</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Header -->
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">GS</div>
+        <div>
+          <h1>GraminSetu</h1>
+          <span class="brand-sub" id="portal-role-subtitle">MFI Operations Portal</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs">
+        <button class="nav-btn active" data-tab="overview" data-i18n="nav_overview">Overview</button>
+        <button class="nav-btn" data-tab="loans" data-i18n="nav_loans">Microloans</button>
+        <button class="nav-btn" data-tab="savings" data-i18n="nav_savings">Micro-Savings</button>
+        <button class="nav-btn" data-tab="repayments" data-i18n="nav_repayments">Repayments</button>
+        <button class="nav-btn admin-only hidden" data-tab="admin" data-i18n="nav_admin">Admin Portal</button>
+      </nav>
+
+      <div class="status-group">
+        <select id="lang-select" class="input lang-select" aria-label="Language">
+          <option value="en">EN</option>
+          <option value="te">తెలుగు</option>
+          <option value="hi">हिन्दी</option>
+        </select>
+
+        
+        <button id="offline-toggle-btn" class="btn btn-outline btn-sm staff-only" title="Simulate low-connectivity rural field mode">
+          Online
+        </button>
+        <button id="sync-queue-btn" class="btn btn-primary btn-sm hidden staff-only">
+          Sync Queue (<span id="queue-count">0</span>)
+        </button>
+
+        <span id="api-status-pill" class="status-pill checking">
+          <span class="dot"></span>
+          <span id="api-status-text">Syncing...</span>
+        </span>
+
+        <button class="user-badge" id="change-pwd-open-btn" title="Click to Change Password">
+          <strong id="user-staff-id">---</strong>
+          <span id="user-role-tag" class="role-tag">ROLE</span>
+        </button>
+        <button id="logout-btn" class="btn btn-outline btn-sm" data-i18n="btn_logout">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    
+    <section id="tab-overview" class="tab-panel active">
+      <div id="alert-strip" class="alert-strip hidden no-print"></div>
+
+      <div class="hero-banner">
+        <div class="hero-content">
+          <span class="eyebrow" id="hero-eyebrow">Growth Markets &bull; Zero-PII Cluster Governance</span>
+          <h2 id="hero-heading" data-i18n="hero_title">Rural Financial Inclusion &amp; Microfinance Operations</h2>
+          <p id="hero-subtext" data-i18n="hero_desc">Structured microloans, SHG/JLG savings mobilization, and transparent repayment tracking across underserved rural clusters.</p>
+        </div>
+        <div class="hero-actions no-print">
+          <button class="btn btn-primary" onclick="switchTab('loans')" data-i18n="btn_originate">+ Originate Loan</button>
+          <button class="btn btn-light staff-only" id="print-report-btn" data-i18n="btn_print_report">Print Report</button>
+          <button class="btn btn-light staff-only" id="export-csv-btn" data-i18n="btn_export_csv">Export CSV</button>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="kpi-grid">
+        <article class="kpi-card">
+          <span class="kpi-label" data-i18n="kpi_disbursed">Total Disbursed Portfolio</span>
+          <strong class="kpi-value" id="kpi-disbursed">₹0</strong>
+          <span class="kpi-meta" id="kpi-disbursed-meta">Across active &amp; settled clusters</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label" data-i18n="kpi_outstanding">Active Outstanding</span>
+          <strong class="kpi-value" id="kpi-outstanding">₹0</strong>
+          <span class="kpi-meta" id="kpi-active-count">0 active microloans</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label" data-i18n="kpi_savings">SHG / JLG Savings Corpus</span>
+          <strong class="kpi-value" id="kpi-savings">₹0</strong>
+          <span class="kpi-meta" id="kpi-policy-meta">Unlocks 4&times; credit eligibility</span>
+        </article>
+        <article class="kpi-card highlight" id="kpi-health-card">
+          <span class="kpi-label" data-i18n="kpi_health">Portfolio Repayment Health</span>
+          <strong class="kpi-value" id="kpi-repayment">98.8%</strong>
+          <span class="kpi-meta" id="kpi-par30-meta">PAR-30: 0.0% &bull; Low Risk</span>
+        </article>
+      </div>
+
+      
+      <div class="grid-2 staff-only">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Disbursements vs. Collections (6 Months)</h3>
+              <p class="muted">Hover bars to inspect monthly rural cash flows (₹)</p>
+            </div>
+            <div class="legend">
+              <span><i class="swatch emerald"></i>Disbursed</span>
+              <span><i class="swatch amber"></i>Collected</span>
+            </div>
+          </div>
+          <div id="chart-container" class="chart-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Livelihood Sector Allocation</h3>
+              <p class="muted">Active &amp; pending portfolio share by rural sector</p>
+            </div>
+          </div>
+          <div id="sector-bars" class="sector-bars"></div>
+        </div>
+      </div>
+
+      
+      <div class="section-header no-print staff-only">
+        <h3>Supported Rural Livelihood Sectors</h3>
+        <span class="muted">Anonymized SHG &amp; JLG cluster financing</span>
+      </div>
+      <div class="sector-cards no-print staff-only">
+        <article class="sector-card bg-agri">
+          <img src="https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=600&q=70" alt="Agriculture" onerror="this.style.display='none'" />
+          <div class="sector-overlay">
+            <span class="badge">Agriculture</span>
+            <h4>Seasonal Crop &amp; Drip Irrigation</h4>
+            <p>Flexible harvest-aligned repayment schedules for smallholder clusters.</p>
+          </div>
+        </article>
+        <article class="sector-card bg-dairy">
+          <img src="https://images.unsplash.com/photo-1516467508483-a7212febe31a?auto=format&fit=crop&w=600&q=70" alt="Dairy and Livestock" onerror="this.style.display='none'" />
+          <div class="sector-overlay">
+            <span class="badge">Dairy &amp; Livestock</span>
+            <h4>Milch Cattle &amp; Fodder Units</h4>
+            <p>Steady weekly cash-flow financing for women-led dairy cooperatives.</p>
+          </div>
+        </article>
+        <article class="sector-card bg-craft">
+          <img src="https://images.unsplash.com/photo-1606722590583-6951b5ea92ef?auto=format&fit=crop&w=600&q=70" alt="Handloom and Crafts" onerror="this.style.display='none'" />
+          <div class="sector-overlay">
+            <span class="badge">Handloom &amp; Crafts</span>
+            <h4>Artisan Looms &amp; Yarn Working Capital</h4>
+            <p>Low-interest micro-credit empowering rural textile clusters.</p>
+          </div>
+        </article>
+        <article class="sector-card bg-retail">
+          <img src="https://images.unsplash.com/photo-1578916171728-46686eac8d58?auto=format&fit=crop&w=600&q=70" alt="Rural Retail" onerror="this.style.display='none'" />
+          <div class="sector-overlay">
+            <span class="badge">Rural Retail</span>
+            <h4>Kirana &amp; Village Micro-Enterprises</h4>
+            <p>Inventory restocking loans backed by disciplined group savings.</p>
+          </div>
+        </article>
+      </div>
+
+      
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 data-i18n="ledger_title">Privacy-Safe Transaction Audit Ledger</h3>
+            <p class="muted" id="ledger-subtitle">Click any Cluster ID to inspect its 360&deg; portfolio drawer</p>
+          </div>
+          <input type="text" id="ledger-search" class="input search-input no-print" placeholder="Search cluster ID, receipt, or type..." />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Txn / Receipt</th>
+                <th>Timestamp</th>
+                <th>Cluster ID</th>
+                <th>Category</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Audit Notes / Receipt</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    
+    <section id="tab-loans" class="tab-panel">
+      <div class="grid-form-table">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 data-i18n="loan_form_title">Originate Microloan</h3>
+              <p class="muted" id="loan-policy-subtitle">Automated Save-to-Unlock eligibility check</p>
+            </div>
+          </div>
+
+          <form id="loan-form" class="form-stack">
+            <label>
+              <span>Target Active Cluster (Anonymized)</span>
+              <select id="loan-cluster" class="input" required></select>
+            </label>
+
+            <div class="eligibility-box">
+              <div>
+                <small>Cluster Savings Corpus</small>
+                <strong id="elig-savings">₹0</strong>
+              </div>
+              <div>
+                <small id="elig-rule-label">Max Eligible (4&times; Rule)</small>
+                <strong id="elig-max">₹0</strong>
+              </div>
+            </div>
+
+            <label>
+              <span>Loan Principal (₹)</span>
+              <input type="number" id="loan-amount" class="input" min="5000" step="1000" value="40000" required />
+            </label>
+
+            <div class="form-row">
+              <label>
+                <span>Tenure (Months)</span>
+                <select id="loan-tenure" class="input">
+                  <option value="6">6 Months</option>
+                  <option value="12" selected>12 Months</option>
+                  <option value="18">18 Months</option>
+                  <option value="24">24 Months</option>
+                </select>
+              </label>
+              <label>
+                <span>Annual Interest (%)</span>
+                <input type="number" id="loan-rate" class="input" value="12.0" step="0.5" min="4" max="30" required />
+              </label>
+            </div>
+
+            <label>
+              <span>Repayment Cadence</span>
+              <select id="loan-frequency" class="input">
+                <option value="Monthly">Monthly Installment</option>
+                <option value="Bi-Weekly">Bi-Weekly Collection</option>
+                <option value="Seasonal">Seasonal Crop-Cycle</option>
+              </select>
+            </label>
+
+            <div class="emi-preview">
+              <span>Estimated Monthly EMI</span>
+              <strong id="emi-preview-val">₹3,554</strong>
+            </div>
+
+            <p id="elig-warning" class="form-error hidden"></p>
+            <button type="submit" id="loan-submit-btn" class="btn btn-primary btn-block">Submit to Underwriting Queue</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Microloan Underwriting &amp; Portfolio Queue</h3>
+              <p class="muted" id="loans-table-subtitle">Inspect EMI schedules, simulate PAR-30 overdue risk, or approve/reject (Admin)</p>
+            </div>
+            <div class="filter-pills" id="loan-filters">
+              <button class="pill active" data-status="All">All</button>
+              <button class="pill" data-status="Pending">Pending</button>
+              <button class="pill" data-status="Active">Active</button>
+              <button class="pill" data-status="Closed">Closed</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Loan ID</th>
+                  <th>Cluster / Sector</th>
+                  <th>Principal</th>
+                  <th>Outstanding</th>
+                  <th>EMI / Term</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="loans-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    
+    <section id="tab-savings" class="tab-panel">
+      <div class="grid-form-table savings-grid">
+        <div class="card staff-only">
+          <div class="card-head">
+            <div>
+              <h3 data-i18n="savings_form_title">Record Cluster Savings</h3>
+              <p class="muted">Works online or queues safely in Offline Rural Mode</p>
+            </div>
+          </div>
+          <form id="savings-form" class="form-stack">
+            <label>
+              <span>Select Active Cluster</span>
+              <select id="savings-cluster" class="input" required></select>
+            </label>
+            <label>
+              <span>Transaction Type</span>
+              <select id="savings-type" class="input">
+                <option value="DEPOSIT">Corpus Deposit (+)</option>
+                <option value="WITHDRAWAL">Corpus Withdrawal (-)</option>
+              </select>
+            </label>
+            <label>
+              <span>Amount (₹)</span>
+              <input type="number" id="savings-amount" class="input" min="500" step="500" value="5000" required />
+            </label>
+            <button type="submit" class="btn btn-primary btn-block">Post Savings Transaction</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 id="savings-dir-title">Cluster Savings Directory (Masked Accounts)</h3>
+              <p class="muted">Live corpus balance and Save-to-Unlock borrowing limit</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Cluster ID</th>
+                  <th>District</th>
+                  <th>Livelihood Sector</th>
+                  <th>Masked Account</th>
+                  <th>Members</th>
+                  <th>Savings Balance</th>
+                  <th>Credit Limit</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="clusters-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    
+    <section id="tab-repayments" class="tab-panel">
+      <div class="grid-form-table repay-grid">
+        <div class="card staff-only">
+          <div class="card-head">
+            <div>
+              <h3 data-i18n="repay_form_title">Collect Loan Repayment</h3>
+              <p class="muted">Generates printable receipt, supports Early Foreclosure &amp; Offline Sync</p>
+            </div>
+          </div>
+          <form id="repayment-form" class="form-stack">
+            <label>
+              <span>Active Loan Account</span>
+              <select id="repay-loan" class="input" required></select>
+            </label>
+            <div class="eligibility-box">
+              <div>
+                <small>Remaining Balance</small>
+                <strong id="repay-balance">₹0</strong>
+              </div>
+              <div>
+                <small>Scheduled EMI</small>
+                <strong id="repay-emi">₹0</strong>
+              </div>
+            </div>
+            <label>
+              <span>Collection Amount (₹)</span>
+              <input type="number" id="repay-amount" class="input" min="100" step="100" required />
+            </label>
+            <button type="submit" class="btn btn-primary btn-block">Verify &amp; Record Repayment</button>
+            <button type="button" id="foreclose-btn" class="btn btn-outline btn-block">
+              Early Foreclosure (0% Penalty Settlement)
+            </button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Active Repayment Schedule</h3>
+              <p class="muted" id="repay-table-subtitle">Click Collect to pre-fill or Schedule to inspect amortization</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Loan ID</th>
+                  <th>Cluster ID</th>
+                  <th>Principal</th>
+                  <th>Remaining</th>
+                  <th>EMI</th>
+                  <th>Progress / Risk</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="repayments-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    
+    <section id="tab-admin" class="tab-panel">
+      <div class="card admin-tools-bar">
+        <div>
+          <h3>Institutional Data Management</h3>
+          <p class="muted">Download a full JSON backup snapshot or reset demo data cleanly before a review</p>
+        </div>
+        <div class="action-group">
+          <button class="btn btn-outline" id="admin-export-json-btn">Export Full Snapshot (JSON)</button>
+          <button class="btn btn-danger" id="admin-reset-demo-btn">Reset Demo Data</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Onboard / Update Rural Cluster</h3>
+              <p class="muted">Onboarding a new cluster automatically creates its USER login (ID / user123)</p>
+            </div>
+          </div>
+          <form id="admin-cluster-form" class="form-stack">
+            <div class="form-row">
+              <label>
+                <span>Cluster ID</span>
+                <input type="text" id="adm-cl-id" class="input" placeholder="e.g., SHG-TPT-601" required />
+              </label>
+              <label>
+                <span>District</span>
+                <input type="text" id="adm-cl-district" class="input" placeholder="e.g., Tirupati" required />
+              </label>
+            </div>
+            <div class="form-row">
+              <label>
+                <span>Livelihood Sector</span>
+                <select id="adm-cl-sector" class="input">
+                  <option value="Agriculture">Agriculture</option>
+                  <option value="Dairy & Livestock">Dairy &amp; Livestock</option>
+                  <option value="Handloom & Crafts">Handloom &amp; Crafts</option>
+                  <option value="Rural Retail">Rural Retail</option>
+                </select>
+              </label>
+              <label>
+                <span>Member Count</span>
+                <input type="number" id="adm-cl-members" class="input" min="3" max="50" value="10" required />
+              </label>
+            </div>
+            <label>
+              <span>Opening Savings Corpus (₹) <small class="muted">(for new clusters)</small></span>
+              <input type="number" id="adm-cl-savings" class="input" min="0" step="1000" value="25000" required />
+            </label>
+            <button type="submit" class="btn btn-primary btn-block">Save Cluster Record</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Lending Policy Governance</h3>
+              <p class="muted">Live rules enforced across UI calculator &amp; Java underwriting API</p>
+            </div>
+          </div>
+          <form id="admin-policy-form" class="form-stack">
+            <label>
+              <span>Save-to-Unlock Multiplier (1&times; to 10&times;)</span>
+              <input type="number" id="pol-multiplier" class="input" min="1" max="10" step="0.5" required />
+            </label>
+            <label>
+              <span>Default Base Interest Rate (% p.a.)</span>
+              <input type="number" id="pol-rate" class="input" min="4" max="30" step="0.5" required />
+            </label>
+            <label>
+              <span>Institutional Max Loan Cap (₹)</span>
+              <input type="number" id="pol-max-loan" class="input" min="10000" step="10000" required />
+            </label>
+            <button type="submit" class="btn btn-primary btn-block">Apply Lending Policy</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Cluster Governance Controls</h3>
+            <p class="muted">Activate, deactivate, or load cluster details for editing</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Cluster ID</th>
+                <th>District</th>
+                <th>Sector</th>
+                <th>Members</th>
+                <th>Savings</th>
+                <th>Status</th>
+                <th>Admin Controls</th>
+              </tr>
+            </thead>
+            <tbody id="admin-clusters-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-form-table">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Provision Portal Account</h3>
+              <p class="muted">Create Admin, Credit Officer, or Cluster User logins (SHA-256)</p>
+            </div>
+          </div>
+          <form id="admin-staff-form" class="form-stack">
+            <label>
+              <span>Account ID (Staff ID or Cluster ID)</span>
+              <input type="text" id="adm-st-id" class="input" placeholder="e.g., OFF-04 or CL-KRN-309" required />
+            </label>
+            <label>
+              <span>Initial Password</span>
+              <input type="password" id="adm-st-pwd" class="input" placeholder="Min 4 characters" minlength="4" required />
+            </label>
+            <div class="form-row">
+              <label>
+                <span>Role</span>
+                <select id="adm-st-role" class="input">
+                  <option value="OFFICER">Credit Officer</option>
+                  <option value="ADMIN">Admin (Manager)</option>
+                  <option value="USER">Cluster User</option>
+                </select>
+              </label>
+              <label>
+                <span>Branch / Cluster Code</span>
+                <input type="text" id="adm-st-branch" class="input" placeholder="e.g., BR-NLR-04" required />
+              </label>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Portal Access Directory (All Roles)</h3>
+              <p class="muted">Enable or disable Admin, Officer, and Cluster User logins</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Account ID</th>
+                  <th>Role</th>
+                  <th>Branch / Scope</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="admin-staff-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>System &amp; Governance Audit Trail</h3>
+            <p class="muted">Immutable log of logins, password changes, approvals, risk simulations, and resets</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Audit ID</th>
+                <th>Timestamp</th>
+                <th>Account ID</th>
+                <th>Role</th>
+                <th>Action</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="admin-audit-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Cluster Details Drawer -->
+  <div id="cluster-drawer" class="drawer-backdrop hidden no-print">
+    <aside class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <span class="eyebrow-dark">Cluster 360&deg; Profile</span>
+          <h3 id="drawer-cluster-id">SHG-GNT-204</h3>
+          <p class="muted" id="drawer-cluster-meta"></p>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="closeClusterDrawer()">Close</button>
+      </div>
+      <div id="drawer-body" class="drawer-body"></div>
+    </aside>
+  </div>
+
+  <!-- EMI Schedule Modal -->
+  <div id="schedule-modal" class="modal hidden no-print">
+    <div class="modal-card modal-wide">
+      <div class="card-head">
+        <div>
+          <h3 id="schedule-title">EMI Amortization Schedule</h3>
+          <p class="muted" id="schedule-subtitle"></p>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="closeScheduleModal()">Close</button>
+      </div>
+      <div class="table-wrap" style="max-height:360px; overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Month #</th>
+              <th>Opening Bal</th>
+              <th>EMI</th>
+              <th>Principal</th>
+              <th>Interest</th>
+              <th>Closing Bal</th>
+            </tr>
+          </thead>
+          <tbody id="schedule-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Change Password Modal -->
+  <div id="password-modal" class="modal hidden no-print">
+    <div class="modal-card" style="max-width:400px;">
+      <div class="card-head">
+        <div>
+          <h3>Change Password</h3>
+          <p class="muted">Secured with Java SHA-256 hashing</p>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="closePasswordModal()">Close</button>
+      </div>
+      <form id="change-pwd-form" class="form-stack">
+        <label>
+          <span>Current Password</span>
+          <input type="password" id="cur-pwd" class="input" required />
+        </label>
+        <label>
+          <span>New Password (min 4 chars)</span>
+          <input type="password" id="new-pwd" class="input" minlength="4" required />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Update Password</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Receipt Modal -->
+  <div id="receipt-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="receipt-header">
+        <div class="brand-mark">GS</div>
+        <div>
+          <h3>GraminSetu Official Receipt</h3>
+          <span class="muted">Verified Rural Microfinance Ledger Entry</span>
+        </div>
+      </div>
+      <div id="receipt-body" class="receipt-details"></div>
+      <div class="modal-actions no-print">
+        <button class="btn btn-primary" onclick="printReceiptOnly()">Print Receipt</button>
+        <button class="btn btn-outline" onclick="closeReceiptModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="confirm-modal" class="modal hidden no-print">
+    <div class="modal-card" style="max-width:400px;">
+      <h3 id="confirm-title" style="margin-bottom:8px;">Confirm Action</h3>
+      <p id="confirm-message" class="muted" style="margin-bottom:20px;"></p>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="confirm-cancel-btn">Cancel</button>
+        <button class="btn btn-danger" id="confirm-ok-btn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden no-print"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

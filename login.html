@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In | GraminSetu Microfinance Ecosystem</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="login-body">
+  <main class="login-shell">
+    <section class="login-visual">
+      <div class="brand">
+        <div class="brand-mark">GS</div>
+        <div>
+          <h1>GraminSetu</h1>
+          <span class="brand-sub" style="color:rgba(255,255,255,0.8)">Rural Microfinance Management</span>
+        </div>
+      </div>
+      <div class="login-copy">
+        <span class="eyebrow">Rural Financial Inclusion</span>
+        <h2>Structured Microloans, SHG Savings &amp; Transparent Repayments</h2>
+        <p>A unified platform for Program Managers, Credit Officers, and Rural SHG/JLG Clusters.</p>
+        <ul class="login-highlights">
+          <li>Role-based access for Admin, Officer, and Cluster Users</li>
+          <li>Cluster-level data isolation and SHA-256 authentication</li>
+          <li>Regional Language Toggle (English / తెలుగు / हिन्दी)</li>
+          <li>Offline Rural Sync, PAR-30 Risk &amp; Printable Receipts</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="login-panel">
+      <div class="login-card">
+        <h2>GraminSetu Portal Sign In</h2>
+        <p class="muted" style="margin-bottom:18px;">Sign in with your Staff ID or anonymized Cluster ID.</p>
+
+        <form id="login-form" class="form-stack">
+          <label>
+            <span>Staff ID / Cluster ID</span>
+            <input type="text" id="login-staff-id" class="input" placeholder="e.g., MGR-01, OFF-02, or SHG-GNT-204" autocomplete="username" required />
+          </label>
+
+          <label>
+            <span>Password</span>
+            <div class="password-wrap">
+              <input type="password" id="login-password" class="input" placeholder="Enter password" autocomplete="current-password" required />
+              <button type="button" id="toggle-pwd" class="toggle-pwd-btn" aria-label="Show password">Show</button>
+            </div>
+          </label>
+
+          <p id="login-error" class="form-error hidden"></p>
+          <button type="submit" id="login-btn" class="btn btn-primary btn-block">Sign In to Portal</button>
+        </form>
+
+        <div class="demo-creds">
+          <div class="demo-creds-head">Quick Demo Logins (Click to Fill)</div>
+          <div class="demo-cred-stack">
+            <button type="button" class="cred-chip" onclick="fillDemo('MGR-01','admin123')">
+              <div>
+                <strong>Admin (Program Manager)</strong>
+                <span>Full governance, approvals &amp; policy</span>
+              </div>
+              <code>MGR-01 / admin123</code>
+            </button>
+            <button type="button" class="cred-chip" onclick="fillDemo('OFF-02','officer123')">
+              <div>
+                <strong>Credit Officer (Field Staff)</strong>
+                <span>Origination, savings &amp; collections</span>
+              </div>
+              <code>OFF-02 / officer123</code>
+            </button>
+            <button type="button" class="cred-chip" onclick="fillDemo('SHG-GNT-204','user123')">
+              <div>
+                <strong>Cluster User (SHG Member)</strong>
+                <span>Own passbook, apply loan &amp; receipts</span>
+              </div>
+              <code>SHG-GNT-204 / user123</code>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const API_BASE = window.location.protocol === "file:" ? "http://localhost:8080/api" : "/api";
+    if (sessionStorage.getItem("gs_token")) window.location.href = "index.html";
+
+    function fillDemo(id, pwd) {
+      document.getElementById("login-staff-id").value = id;
+      document.getElementById("login-password").value = pwd;
+      document.getElementById("login-error").classList.add("hidden");
+    }
+
+    document.getElementById("toggle-pwd").addEventListener("click", () => {
+      const inp = document.getElementById("login-password");
+      const btn = document.getElementById("toggle-pwd");
+      const isPwd = inp.type === "password";
+      inp.type = isPwd ? "text" : "password";
+      btn.textContent = isPwd ? "Hide" : "Show";
+    });
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const staffId = document.getElementById("login-staff-id").value.trim().toUpperCase();
+      const password = document.getElementById("login-password").value;
+      const errEl = document.getElementById("login-error");
+      const btn = document.getElementById("login-btn");
+
+      errEl.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Authenticating...";
+
+      try {
+        const res = await fetch(`${API_BASE}/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ staffId, password })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Authentication failed");
+
+        sessionStorage.setItem("gs_token", data.token);
+        sessionStorage.setItem("gs_user", JSON.stringify(data.user));
+        window.location.href = "index.html";
+      } catch (err) {
+        if (err.message.includes("Failed to fetch") || err.name === "TypeError") {
+          const demoUsers = {
+            "MGR-01": { password: "admin123", role: "ADMIN", branchCode: "BR-GNT-01", clusterId: "" },
+            "OFF-02": { password: "officer123", role: "OFFICER", branchCode: "BR-VJA-02", clusterId: "" },
+            "SHG-GNT-204": { password: "user123", role: "USER", branchCode: "CL-GNT", clusterId: "SHG-GNT-204" },
+            "JLG-VJA-118": { password: "user123", role: "USER", branchCode: "CL-VJA", clusterId: "JLG-VJA-118" }
+          };
+          if (demoUsers[staffId] && demoUsers[staffId].password === password) {
+            const u = demoUsers[staffId];
+            sessionStorage.setItem("gs_token", "LOCAL-DEMO-TOKEN");
+            sessionStorage.setItem("gs_user", JSON.stringify({ staffId, role: u.role, branchCode: u.branchCode, clusterId: u.clusterId }));
+            window.location.href = "index.html";
+            return;
+          }
+          errEl.textContent = "Java backend offline. Use one of the 3 demo credentials below.";
+        } else {
+          errEl.textContent = err.message;
+        }
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sign In to Portal";
+      }
+    });
+  </script>
+</body>
+</html>
